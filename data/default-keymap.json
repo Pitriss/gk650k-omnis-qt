@@ -1,0 +1,551 @@
+{
+    "device": "3299:4EA2",
+    "keys": {
+        "a": {
+            "native_scan_code": 38,
+            "qt_key": 65,
+            "rgb_slot": 64
+        },
+        "alt_left": {
+            "native_scan_code": 64,
+            "qt_key": 16777251,
+            "rgb_slot": 107
+        },
+        "alt_right": {
+            "native_scan_code": 108,
+            "qt_key": 16781571,
+            "rgb_slot": 115
+        },
+        "apostrophe": {
+            "native_scan_code": 48,
+            "qt_key": 167,
+            "rgb_slot": 74
+        },
+        "b": {
+            "native_scan_code": 56,
+            "qt_key": 66,
+            "rgb_slot": 90
+        },
+        "backslash": {
+            "native_scan_code": 51,
+            "qt_key": 16781911,
+            "rgb_slot": 55
+        },
+        "backspace": {
+            "native_scan_code": 22,
+            "qt_key": 16777219,
+            "rgb_slot": 34
+        },
+        "bracket_left": {
+            "native_scan_code": 34,
+            "qt_key": 218,
+            "rgb_slot": 53
+        },
+        "bracket_right": {
+            "native_scan_code": 35,
+            "qt_key": 41,
+            "rgb_slot": 54
+        },
+        "c": {
+            "native_scan_code": 54,
+            "qt_key": 67,
+            "rgb_slot": 88
+        },
+        "caps_lock": {
+            "native_scan_code": 66,
+            "qt_key": 16777252,
+            "rgb_slot": 63
+        },
+        "comma": {
+            "native_scan_code": 59,
+            "qt_key": 44,
+            "rgb_slot": 93
+        },
+        "ctrl_left": {
+            "native_scan_code": 37,
+            "qt_key": 16777249,
+            "rgb_slot": 105
+        },
+        "ctrl_right": {
+            "native_scan_code": 105,
+            "qt_key": 16777249,
+            "rgb_slot": 118
+        },
+        "d": {
+            "native_scan_code": 40,
+            "qt_key": 68,
+            "rgb_slot": 66
+        },
+        "delete": {
+            "native_scan_code": 119,
+            "qt_key": 16777223,
+            "rgb_slot": 56
+        },
+        "digit0": {
+            "native_scan_code": 19,
+            "qt_key": 201,
+            "rgb_slot": 31
+        },
+        "digit1": {
+            "native_scan_code": 10,
+            "qt_key": 43,
+            "rgb_slot": 22
+        },
+        "digit2": {
+            "native_scan_code": 11,
+            "qt_key": 282,
+            "rgb_slot": 23
+        },
+        "digit3": {
+            "native_scan_code": 12,
+            "qt_key": 352,
+            "rgb_slot": 24
+        },
+        "digit4": {
+            "native_scan_code": 13,
+            "qt_key": 268,
+            "rgb_slot": 25
+        },
+        "digit5": {
+            "native_scan_code": 14,
+            "qt_key": 344,
+            "rgb_slot": 26
+        },
+        "digit6": {
+            "native_scan_code": 15,
+            "qt_key": 381,
+            "rgb_slot": 27
+        },
+        "digit7": {
+            "native_scan_code": 16,
+            "qt_key": 221,
+            "rgb_slot": 28
+        },
+        "digit8": {
+            "native_scan_code": 17,
+            "qt_key": 193,
+            "rgb_slot": 29
+        },
+        "digit9": {
+            "native_scan_code": 18,
+            "qt_key": 205,
+            "rgb_slot": 30
+        },
+        "down": {
+            "native_scan_code": 116,
+            "qt_key": 16777237,
+            "rgb_slot": 120
+        },
+        "e": {
+            "native_scan_code": 26,
+            "qt_key": 69,
+            "rgb_slot": 45
+        },
+        "end": {
+            "native_scan_code": 115,
+            "qt_key": 16777233,
+            "rgb_slot": 57
+        },
+        "enter": {
+            "native_scan_code": 36,
+            "qt_key": 16777220,
+            "rgb_slot": 76
+        },
+        "equals": {
+            "native_scan_code": 21,
+            "qt_key": 16781905,
+            "rgb_slot": 33
+        },
+        "esc": {
+            "native_scan_code": 9,
+            "qt_key": 16777216,
+            "rgb_slot": 0
+        },
+        "f": {
+            "native_scan_code": 41,
+            "qt_key": 70,
+            "rgb_slot": 67
+        },
+        "f1": {
+            "native_scan_code": 67,
+            "qt_key": 16777264,
+            "rgb_slot": 2
+        },
+        "f10": {
+            "native_scan_code": 76,
+            "qt_key": 16777273,
+            "rgb_slot": 11
+        },
+        "f11": {
+            "native_scan_code": 95,
+            "qt_key": 16777274,
+            "rgb_slot": 12
+        },
+        "f12": {
+            "native_scan_code": 96,
+            "qt_key": 16777275,
+            "rgb_slot": 13
+        },
+        "f2": {
+            "native_scan_code": 68,
+            "qt_key": 16777265,
+            "rgb_slot": 3
+        },
+        "f3": {
+            "native_scan_code": 69,
+            "qt_key": 16777266,
+            "rgb_slot": 4
+        },
+        "f4": {
+            "native_scan_code": 70,
+            "qt_key": 16777267,
+            "rgb_slot": 5
+        },
+        "f5": {
+            "native_scan_code": 71,
+            "qt_key": 16777268,
+            "rgb_slot": 6
+        },
+        "f6": {
+            "native_scan_code": 72,
+            "qt_key": 16777269,
+            "rgb_slot": 7
+        },
+        "f7": {
+            "native_scan_code": 73,
+            "qt_key": 16777270,
+            "rgb_slot": 8
+        },
+        "f8": {
+            "native_scan_code": 74,
+            "qt_key": 16777271,
+            "rgb_slot": 9
+        },
+        "f9": {
+            "native_scan_code": 75,
+            "qt_key": 16777272,
+            "rgb_slot": 10
+        },
+        "g": {
+            "native_scan_code": 42,
+            "qt_key": 71,
+            "rgb_slot": 68
+        },
+        "grave": {
+            "native_scan_code": 49,
+            "qt_key": 59,
+            "rgb_slot": 21
+        },
+        "h": {
+            "native_scan_code": 43,
+            "qt_key": 72,
+            "rgb_slot": 69
+        },
+        "home": {
+            "native_scan_code": 110,
+            "qt_key": 16777232,
+            "rgb_slot": 36
+        },
+        "i": {
+            "native_scan_code": 31,
+            "qt_key": 73,
+            "rgb_slot": 50
+        },
+        "insert": {
+            "native_scan_code": 118,
+            "qt_key": 16777222,
+            "rgb_slot": 35
+        },
+        "j": {
+            "native_scan_code": 44,
+            "qt_key": 74,
+            "rgb_slot": 70
+        },
+        "k": {
+            "native_scan_code": 45,
+            "qt_key": 75,
+            "rgb_slot": 71
+        },
+        "l": {
+            "native_scan_code": 46,
+            "qt_key": 76,
+            "rgb_slot": 72
+        },
+        "left": {
+            "native_scan_code": 113,
+            "qt_key": 16777234,
+            "rgb_slot": 119
+        },
+        "m": {
+            "native_scan_code": 58,
+            "qt_key": 77,
+            "rgb_slot": 92
+        },
+        "menu": {
+            "native_scan_code": 135,
+            "qt_key": 16777301,
+            "rgb_slot": 117
+        },
+        "minus": {
+            "native_scan_code": 20,
+            "qt_key": 61,
+            "rgb_slot": 32
+        },
+        "n": {
+            "native_scan_code": 57,
+            "qt_key": 78,
+            "rgb_slot": 91
+        },
+        "num_0": {
+            "native_scan_code": 90,
+            "qt_key": 16777222,
+            "rgb_slot": 123
+        },
+        "num_1": {
+            "native_scan_code": 87,
+            "qt_key": 16777233,
+            "rgb_slot": 101
+        },
+        "num_2": {
+            "native_scan_code": 88,
+            "qt_key": 16777237,
+            "rgb_slot": 102
+        },
+        "num_3": {
+            "native_scan_code": 89,
+            "qt_key": 16777239,
+            "rgb_slot": 103
+        },
+        "num_4": {
+            "native_scan_code": 83,
+            "qt_key": 16777234,
+            "rgb_slot": 80
+        },
+        "num_5": {
+            "native_scan_code": 84,
+            "qt_key": 16777227,
+            "rgb_slot": 81
+        },
+        "num_6": {
+            "native_scan_code": 85,
+            "qt_key": 16777236,
+            "rgb_slot": 82
+        },
+        "num_7": {
+            "native_scan_code": 79,
+            "qt_key": 16777232,
+            "rgb_slot": 59
+        },
+        "num_8": {
+            "native_scan_code": 80,
+            "qt_key": 16777235,
+            "rgb_slot": 60
+        },
+        "num_9": {
+            "native_scan_code": 81,
+            "qt_key": 16777238,
+            "rgb_slot": 61
+        },
+        "num_add": {
+            "native_scan_code": 86,
+            "qt_key": 43,
+            "rgb_slot": 62
+        },
+        "num_decimal": {
+            "native_scan_code": 91,
+            "qt_key": 16777223,
+            "rgb_slot": 124
+        },
+        "num_divide": {
+            "native_scan_code": 106,
+            "qt_key": 47,
+            "rgb_slot": 39
+        },
+        "num_enter": {
+            "native_scan_code": 104,
+            "qt_key": 16777221,
+            "rgb_slot": 104
+        },
+        "num_lock": {
+            "native_scan_code": 77,
+            "qt_key": 16777253,
+            "rgb_slot": 38
+        },
+        "num_multiply": {
+            "native_scan_code": 63,
+            "qt_key": 42,
+            "rgb_slot": 40
+        },
+        "num_subtract": {
+            "native_scan_code": 82,
+            "qt_key": 45,
+            "rgb_slot": 41
+        },
+        "o": {
+            "native_scan_code": 32,
+            "qt_key": 79,
+            "rgb_slot": 51
+        },
+        "p": {
+            "native_scan_code": 33,
+            "qt_key": 80,
+            "rgb_slot": 52
+        },
+        "page_down": {
+            "native_scan_code": 117,
+            "qt_key": 16777239,
+            "rgb_slot": 58
+        },
+        "page_up": {
+            "native_scan_code": 112,
+            "qt_key": 16777238,
+            "rgb_slot": 37
+        },
+        "pause": {
+            "native_scan_code": 127,
+            "qt_key": 16777224,
+            "rgb_slot": 16
+        },
+        "period": {
+            "native_scan_code": 60,
+            "qt_key": 46,
+            "rgb_slot": 94
+        },
+        "print_screen": {
+            "native_scan_code": 0,
+            "qt_key": 0,
+            "rgb_slot": 14
+        },
+        "q": {
+            "native_scan_code": 24,
+            "qt_key": 81,
+            "rgb_slot": 43
+        },
+        "r": {
+            "native_scan_code": 27,
+            "qt_key": 82,
+            "rgb_slot": 46
+        },
+        "right": {
+            "native_scan_code": 114,
+            "qt_key": 16777236,
+            "rgb_slot": 121
+        },
+        "s": {
+            "native_scan_code": 39,
+            "qt_key": 83,
+            "rgb_slot": 65
+        },
+        "scroll_lock": {
+            "native_scan_code": 78,
+            "qt_key": 16777254,
+            "rgb_slot": 15
+        },
+        "semicolon": {
+            "native_scan_code": 47,
+            "qt_key": 366,
+            "rgb_slot": 73
+        },
+        "shift_left": {
+            "native_scan_code": 50,
+            "qt_key": 16777248,
+            "rgb_slot": 84
+        },
+        "shift_right": {
+            "native_scan_code": 62,
+            "qt_key": 16777248,
+            "rgb_slot": 97
+        },
+        "slash": {
+            "native_scan_code": 61,
+            "qt_key": 45,
+            "rgb_slot": 95
+        },
+        "space": {
+            "native_scan_code": 65,
+            "qt_key": 32,
+            "rgb_slot": 111
+        },
+        "spectra": {
+            "native_scan_code": 0,
+            "qt_key": 0,
+            "rgb_slot": 116
+        },
+        "t": {
+            "native_scan_code": 28,
+            "qt_key": 84,
+            "rgb_slot": 47
+        },
+        "tab": {
+            "native_scan_code": 23,
+            "qt_key": 16777217,
+            "rgb_slot": 42
+        },
+        "u": {
+            "native_scan_code": 30,
+            "qt_key": 85,
+            "rgb_slot": 49
+        },
+        "up": {
+            "native_scan_code": 111,
+            "qt_key": 16777235,
+            "rgb_slot": 99
+        },
+        "v": {
+            "native_scan_code": 55,
+            "qt_key": 86,
+            "rgb_slot": 89
+        },
+        "w": {
+            "native_scan_code": 25,
+            "qt_key": 87,
+            "rgb_slot": 44
+        },
+        "win_left": {
+            "native_scan_code": 133,
+            "qt_key": 16777250,
+            "rgb_slot": 106
+        },
+        "x": {
+            "native_scan_code": 53,
+            "qt_key": 88,
+            "rgb_slot": 87
+        },
+        "y": {
+            "native_scan_code": 29,
+            "qt_key": 90,
+            "rgb_slot": 48
+        },
+        "z": {
+            "native_scan_code": 52,
+            "qt_key": 89,
+            "rgb_slot": 86
+        }
+    },
+    "layout": "ANSI",
+    "schema": "gk650k-omnis-keymap-v1",
+    "skipped_rgb_slots": [
+        1,
+        17,
+        18,
+        19,
+        20,
+        75,
+        77,
+        78,
+        79,
+        83,
+        85,
+        96,
+        98,
+        100,
+        108,
+        109,
+        110,
+        112,
+        113,
+        114,
+        122,
+        125
+    ]
+}

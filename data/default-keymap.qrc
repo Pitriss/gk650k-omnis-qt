@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/gk650k">
+    <file alias="default-keymap.json">default-keymap.json</file>
+  </qresource>
+</RCC>
