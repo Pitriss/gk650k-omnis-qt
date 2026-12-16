@@ -1,4 +1,5 @@
 #include "EvisionProtocol.h"
+#include "SideLedModes.h"
 
 #include <stdexcept>
 
@@ -106,6 +107,52 @@ Report makeBrightnessWriteRequest(std::uint8_t profile, std::uint8_t brightness)
     // brightness is at +1 from each profile base.
     request[5] = static_cast<unsigned char>(0x02 + profile * 0x40);
     request[8] = brightness;
+    fillChecksum(request);
+    return request;
+}
+
+Report makeRolloverWriteRequest(std::uint8_t profile, std::uint8_t mode)
+{
+    if (profile != 0 || mode > 1) {
+        throw std::invalid_argument("EVision: NKRO je ověřeno jen pro profil 0, hodnoty 0/1");
+    }
+    Report request{};
+    request[0] = kReportId;
+    request[3] = kWriteConfig;
+    request[4] = 1;
+    request[5] = 0x14;
+    request[8] = mode;
+    fillChecksum(request);
+    return request;
+}
+
+Report makePollingWriteRequest(std::uint8_t profile, std::uint8_t rate)
+{
+    if (profile != 0 || rate > 3) {
+        throw std::invalid_argument("EVision: polling je podporován jen pro profil 0, hodnoty 0..3");
+    }
+    Report request{};
+    request[0] = kReportId;
+    request[3] = kWriteConfig;
+    request[4] = 1;
+    request[5] = 0x16;
+    request[8] = rate;
+    fillChecksum(request);
+    return request;
+}
+
+Report makeSideLedWriteRequest(std::uint8_t profile,
+                               const std::array<std::uint8_t, 3> &values)
+{
+    if (profile != 0 || side_led::indexOf(values) < 0) {
+        throw std::invalid_argument("EVision: side LED is verified only for profile 0 and 12 known states");
+    }
+    Report request{};
+    request[0] = kReportId;
+    request[3] = kWriteConfig;
+    request[4] = static_cast<std::uint8_t>(values.size());
+    request[5] = static_cast<std::uint8_t>(side_led::kOffset);
+    for (std::size_t i = 0; i < values.size(); ++i) request[8 + i] = values[i];
     fillChecksum(request);
     return request;
 }

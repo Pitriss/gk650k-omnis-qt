@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/gk650/backup">
+    <file alias="gk650-ev2-full-export-readonly-v1.sh">../tools/gk650-ev2-full-export-readonly-v1.sh</file>
+    <file alias="gk650-ev2-rgb-multibank-import-guarded-v2.sh">../tools/gk650-ev2-rgb-multibank-import-guarded-v2.sh</file>
+  </qresource>
+</RCC>

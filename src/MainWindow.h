@@ -7,9 +7,11 @@
 #include <QByteArray>
 #include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 #include <memory>
+#include <array>
 #include <vector>
 
 class QAction;
@@ -18,6 +20,11 @@ class QComboBox;
 class QCloseEvent;
 class QEvent;
 class QFileSystemWatcher;
+class QFormLayout;
+class QLineEdit;
+class QPlainTextEdit;
+class QProcess;
+class QTemporaryDir;
 class QHideEvent;
 class QKeyEvent;
 class QLabel;
@@ -69,7 +76,27 @@ private:
     void saveEditorBank();
     void activateEditorBank();
     void applyBrightness();
+    void updateRolloverControls();
+    void applyRollover();
+    void updatePollingControls();
+    void applyPollingRate();
+    void updateSideLedControls();
+    void applySideLedMode();
     void setupEffectsTab(QTabWidget *tabs);
+    void setupBackupTab(QTabWidget *tabs);
+    void chooseBackupFile();
+    void exportFullBackup();
+    void verifyFullBackup();
+    void dryRunRgbRestore();
+    void applyRgbRestore();
+    void runBackupTool(const QString &toolName, const QStringList &arguments,
+                       const QString &action, int operation);
+    void finishBackupTool(int exitCode, bool normalExit);
+    void updateBackupControls();
+    void invalidateBackupPlan();
+    QString selectedBackupBanks() const;
+    QByteArray currentBackupFingerprint() const;
+    bool prepareBackupTools(QString &error);
     void loadEffectsFromSnapshot();
     void updateEffectControls();
     void applyHardwareEffect();
@@ -106,6 +133,7 @@ private:
     void updateThemedIcons();
 
     QLabel *status_ = nullptr;
+    QLabel *backupStatus_ = nullptr;
     QLabel *path_ = nullptr;
     QLabel *capabilities_ = nullptr;
     QLabel *profile_ = nullptr;
@@ -118,6 +146,12 @@ private:
     QLabel *bank_ = nullptr;
     QLabel *rgbStatus_ = nullptr;
     QLabel *brightnessActionStatus_ = nullptr;
+    QLabel *rolloverState_ = nullptr;
+    QLabel *rolloverActionStatus_ = nullptr;
+    QLabel *pollingState_ = nullptr;
+    QLabel *pollingActionStatus_ = nullptr;
+    QLabel *sideLedState_ = nullptr;
+    QLabel *sideLedActionStatus_ = nullptr;
     QLabel *effectStatus_ = nullptr;
     QLabel *rgbSelection_ = nullptr;
     QLabel *rgbEditStatus_ = nullptr;
@@ -129,6 +163,11 @@ private:
     QLabel *probeStatus_ = nullptr;
 
     QPushButton *refreshButton_ = nullptr;
+    QPushButton *backupChooseButton_ = nullptr;
+    QPushButton *backupExportButton_ = nullptr;
+    QPushButton *backupVerifyButton_ = nullptr;
+    QPushButton *backupDryRunButton_ = nullptr;
+    QPushButton *backupApplyButton_ = nullptr;
     QPushButton *editColorButton_ = nullptr;
     QPushButton *revertColorButton_ = nullptr;
     QPushButton *revertAllButton_ = nullptr;
@@ -139,6 +178,9 @@ private:
     QPushButton *bankSaveButton_ = nullptr;
     QPushButton *bankActivateButton_ = nullptr;
     QPushButton *brightnessApplyButton_ = nullptr;
+    QPushButton *rolloverApplyButton_ = nullptr;
+    QPushButton *pollingApplyButton_ = nullptr;
+    QPushButton *sideLedApplyButton_ = nullptr;
     QPushButton *effectApplyButton_ = nullptr;
     QPushButton *effectColorButton_ = nullptr;
     QPushButton *stopPreviewButton_ = nullptr;
@@ -152,19 +194,25 @@ private:
     QPushButton *probeStopButton_ = nullptr;
 
     QTableWidget *rgbTable_ = nullptr;
+    QLineEdit *backupFile_ = nullptr;
+    QPlainTextEdit *backupLog_ = nullptr;
+    std::array<QCheckBox *, 10> backupBankChecks_{};
     QTabWidget *tabs_ = nullptr;
     AnsiKeyboardView *ansiView_ = nullptr;
     AnsiKeyboardView *mapView_ = nullptr;
     QSpinBox *probeSlotInput_ = nullptr;
     QSpinBox *brightnessInput_ = nullptr;
     QComboBox *effectModeInput_ = nullptr;
-    QComboBox *effectDirectionInput_ = nullptr;
+    QFormLayout *effectFormLayout_ = nullptr;
     QComboBox *effectPresetInput_ = nullptr;
     QSpinBox *effectBrightnessInput_ = nullptr;
     QSpinBox *effectSpeedInput_ = nullptr;
     QCheckBox *effectRandomInput_ = nullptr;
     QSlider *brightnessSlider_ = nullptr;
     QComboBox *bankSelector_ = nullptr;
+    QComboBox *rolloverSelect_ = nullptr;
+    QComboBox *pollingSelect_ = nullptr;
+    QComboBox *sideLedSelect_ = nullptr;
     QCheckBox *trayEnabled_ = nullptr;
     QCheckBox *closeToTray_ = nullptr;
     QCheckBox *autoRefresh_ = nullptr;
@@ -179,6 +227,18 @@ private:
     QFileSystemWatcher *mappingWatcher_ = nullptr;
     QSystemTrayIcon *trayIcon_ = nullptr;
     QAction *toggleAction_ = nullptr;
+
+    // Backup helper processes run asynchronously; Qt remains responsive during HID reads.
+    QProcess *backupProcess_ = nullptr;
+    std::unique_ptr<QTemporaryDir> backupToolsDir_;
+    QString backupProcessOutput_;
+    QString backupExportTarget_;
+    QString backupPlanFile_;
+    QString backupPlanBanks_;
+    QByteArray backupPlanFingerprint_;
+    int backupOperation_ = 0; // 0 idle, 1 export, 2 verify, 3 dry-run, 4 apply
+    int backupTabIndex_ = -1;
+    bool backupPlanReady_ = false;
 
     KeyboardSnapshot loadedSnapshot_;
     std::vector<RgbSlot> savedColors_;
@@ -202,5 +262,6 @@ private:
     bool blinkPhase_ = false;
     bool quitRequested_ = false;
     bool refreshInProgress_ = false;
+    bool rolloverUncertain_ = false;
     MappingPhase mappingPhase_ = MappingPhase::Idle;
 };

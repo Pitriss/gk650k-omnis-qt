@@ -46,9 +46,18 @@ zavření křížkem. Geometrie a stav maximalizace se ukládají přes `QSettin
 na Waylandu však přesné umístění závisí také na správci oken.
 Samostatný nástroj `gk650k-omnis-dim` je popsán níže.
 
-## Sestavení (Debian 13)
+## Nastavení klávesnice
+
+V profilu 0 lze přepínat 6KRO/NKRO při 1000 Hz, nastavit polling rate
+(1000/500/250/125 Hz) a zvolit jeden z 12 režimů bočního RGB.
+Před změnou aplikace zálohuje konfiguraci a po zápisu porovná její obsah.
+Hodnoty frekvence vycházejí ze softwaru výrobce. Skutečná frekvence USB
+reportů zatím nebyla změřena.
+
+## Sestavení (Debian 13 / Devuan 6)
 
 Závislosti: `cmake`, `ninja-build`, `g++`, `pkg-config`, `qt6-base-dev`, `libhidapi-dev`.
+Testy záloh a záložka Zálohy vyžadují také `bash` a `python3`.
 
 ```sh
 cmake -S . -B .tmp/build -G Ninja
@@ -57,20 +66,28 @@ ctest --test-dir .tmp/build --output-on-failure
 ./.tmp/build/gk650k-omnis-qt
 ```
 
-V případě chybějících práv lze rozhraní nejprve otestovat v konzoli:
+## Přístup ke klávesnici
+
+Připojení ověř jako běžný uživatel v aktivní grafické relaci.
 
 ```sh
-sudo ./.tmp/build/gk650k-omnis-qt --probe
+./.tmp/build/gk650k-omnis-qt --probe
 ```
 
-Aplikace pracuje s `/dev/hidraw*`. Pokud zařízení nelze otevřít, může chybět
-oprávnění k vendor HID uzlu. GUI nespouštějte jako root; práva lze vyřešit
-samostatným pravidlem udev pro dané USB ID.
+Pro přístup k `/dev/hidraw*` slouží [pravidlo udev](udev/70-gk650k-omnis.rules)
+pro USB ID `3299:4ea2`. Instalace přes CMake pravidla systému nemění.
+Pokud přístup chybí, zkontroluj případné vlastní pravidlo stejného jména,
+pak pravidlo nainstaluj a klávesnici znovu připoj.
+
+```sh
+sudo install -m 0644 udev/70-gk650k-omnis.rules /etc/udev/rules.d/70-gk650k-omnis.rules
+sudo udevadm control --reload-rules
+```
 
 Záznam z ověřené klávesnice: `READ_CAPABILITIES=0x03`, `READ_CONFIG=0x05`,
 Report ID `0x04`, 64 bajtů, 126 RGB pozic. Do dočasného RGB režimu
 vstupuje explicitní čtyřsekundový náhled editoru. Ten nic trvale nezapisuje;
-trvalý zápis barev nebo jasu vyžaduje samostatné potvrzení uživatele.
+zápis RGB banky vyžaduje potvrzení. Jas se uloží stiskem tlačítka.
 Firmware aplikace nikdy nepřepisuje.
 
 ## Zhasnutí při uspání monitoru
@@ -98,10 +115,12 @@ smyčce. Firmware se nikdy neflashuje.
 
 Záložka **Efekty** nabízí osmnáct přednastavených hardwarových režimů
 EVision V2 a návrat k **Custom** RGB bance. Podle konkrétního režimu
-lze měnit rychlost (0 = rychle, 5 = pomalu), směr 0/1, jednu barvu,
-náhodné barvy a jas aktivního profilu. U režimu Surmount jsou na výběr
-čtyři předdefinované barvy. Změny se odešlou až tlačítkem
-**Použít efekt** jako `BEGIN_CONFIGURE` / `WRITE_CONFIG` / `END_CONFIGURE`
+lze měnit rychlost (0 = rychle, 5 = pomalu), jednu barvu,
+původní firmware barvy a jas aktivního profilu. Pět režimů má v seznamu
+samostatnou variantu **Obrácený** (směr 1). U režimu Surmount jsou na výběr
+čtyři předdefinované barvy a rychlost ovlivňuje návrat odstínu.
+U Starlight (fast) se pevná barva ani původní paleta vizuálně neprojevily.
+Změny se odešlou až tlačítkem **Použít efekt** jako `BEGIN_CONFIGURE` / `WRITE_CONFIG` / `END_CONFIGURE`
 a následně se ověří novým čtením.
 
 Zápis se týká pouze parametrů aktuálního profilu. Uložené barevné
@@ -109,9 +128,8 @@ banky 0–9 se nepřepisují. Pokud chceš obnovit vlastní barvy,
 vyber **Custom (RGB bank)** a použij tlačítko Použít efekt. Při aktivním
 `gk650k-omnis-dim off` se zápis efektu odmítne.
 
-**Poznámka:** zápis efektu byl ověřen protokolovými testy, ale dosud
-nebyl potvrzen na konkrétní GK650K; první pokus je proto experimentální.
-Firmware se neflashuje.
+Přehled fyzicky ověřených parametrů a zkratek Fn je v [dokumentaci GUI](docs/GUI.md).
+Kontrola uložených bajtů sama o sobě nepotvrzuje vizuální výsledek.
 
 ## Experimentální jas 0–10
 
@@ -121,3 +139,12 @@ opatrné testování hodnot 5–10. Nejde o ověřené maximum a
 fyzický jas nelze usoudit pouze ze zpětného čtení. Každá změna
 vyžaduje stisk tlačítka. `gk650k-omnis-dim` nyní umí zachovat a obnovit
 hodnoty 1–10; není tedy třeba obnovovat na 4 před jeho použitím.
+
+## Úplná záloha a omezená obnova RGB
+
+V záložce **Zálohy** lze uložit ověřený úplný export dostupných dat klávesnice
+(3 profily, 10 RGB bank, tabulky kláves a identifikační data) do JSON.
+Možnost obnovy se týká **jen vybraných RGB bank** po bezpečném porovnání
+(dry-run); profily a klávesová přiřazení se nikdy nezapisují.
+Podrobnosti, předimportní zálohy a omezení jsou v `docs/GUI.md`.
+Nástroje jsou součástí Qt resource, za běhu vyžadují `bash` a `python3`.

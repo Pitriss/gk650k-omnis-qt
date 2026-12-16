@@ -33,6 +33,15 @@ constexpr std::uint8_t kWriteCustomColors = 0x0B;
 
 Report makeConfigureRequest(std::uint8_t command);
 Report makeBrightnessWriteRequest(std::uint8_t profile, std::uint8_t brightness);
+// Hardware-verified only on active profile 0 (3299:4EA2):
+// 1 = 6KRO; 0 = NKRO. Writes exactly config offset 0x0014.
+Report makeRolloverWriteRequest(std::uint8_t profile, std::uint8_t mode);
+// Candidate from official GK650K 1.0.1.2 software, profile 0 only:
+// 0=1000, 1=500, 2=250, 3=125 Hz. Writes only config offset 0x0016.
+Report makePollingWriteRequest(std::uint8_t profile, std::uint8_t rate);
+// Observed Fn+F12 side RGB states, profile 0. Exactly 3 bytes at 0x001B.
+Report makeSideLedWriteRequest(std::uint8_t profile,
+                               const std::array<std::uint8_t, 3> &values);
 Report makeCustomBankSelectRequest(std::uint8_t profile, std::uint8_t bank);
 // EVision V2 applies a Custom colorset by reapplying the mode block first,
 // then selecting the colorset in the same BEGIN/END transaction.

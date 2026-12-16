@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "SideLedModes.h"
 #include "AnsiKeyboardView.h"
 #include "KeyboardReader.h"
 #include "TransientRgbPreview.h"
@@ -40,6 +41,7 @@
 #include <QStyle>
 #include <QSystemTrayIcon>
 #include <QTabWidget>
+#include <QTemporaryDir>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QTimer>
@@ -162,7 +164,7 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent)
     addField(QStringLiteral("Jas:"), brightness_);
     addField(QStringLiteral("Rychlost:"), speed_);
     addField(QStringLiteral("Směr:"), direction_);
-    addField(QStringLiteral("Náhodné barvy:"), random_);
+    addField(QStringLiteral("Původní barvy:"), random_);
     addField(QStringLiteral("Barva režimu:"), color_);
     addField(QStringLiteral("Vlastní RGB banka:"), bank_);
     table->setColumnStretch(1, 1);
@@ -284,6 +286,8 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent)
     rgbScroll->setWidget(rgb);
     tabs->addTab(rgbScroll, QStringLiteral("RGB editor"));
     setupEffectsTab(tabs);
+    setupBackupTab(tabs);
+    connect(tabs, &QTabWidget::currentChanged, this, [this](int) { updateBackupControls(); });
 
     // Mapping wizard: full ANSI model, real keypress capture and physical
     // RGB-slot identification are deliberately two separate steps.
@@ -504,9 +508,97 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent)
     refreshMappingFileWatch();
     refreshMappingViews();
 
-    auto *preferences = new QWidget(tabs);
+    auto *preferencesScroll = new QScrollArea(tabs);
+    preferencesScroll->setWidgetResizable(true);
+    preferencesScroll->setFrameShape(QFrame::NoFrame);
+    auto *preferences = new QWidget(preferencesScroll);
     auto *preferencesLayout = new QVBoxLayout(preferences);
     preferencesLayout->setContentsMargins(12, 14, 12, 14);
+
+    auto *rolloverGroup = new QGroupBox(QStringLiteral("6KRO / NKRO (profil 0)"), preferences);
+    auto *rolloverLayout = new QVBoxLayout(rolloverGroup);
+    auto *rolloverRow = new QHBoxLayout;
+    rolloverRow->addWidget(new QLabel(QStringLiteral("Režim:"), rolloverGroup));
+    rolloverSelect_ = new QComboBox(rolloverGroup);
+    rolloverSelect_->addItem(QStringLiteral("6KRO (max. 6 kláves)"), 1);
+    rolloverSelect_->addItem(QStringLiteral("NKRO (N-Key rollover)"), 0);
+    rolloverRow->addWidget(rolloverSelect_, 1);
+    rolloverApplyButton_ = new QPushButton(QStringLiteral("Uložit do klávesnice"), rolloverGroup);
+    rolloverRow->addWidget(rolloverApplyButton_);
+    rolloverLayout->addLayout(rolloverRow);
+    rolloverState_ = new QLabel(QStringLiteral("Stav klávesnice se načítá."), rolloverGroup);
+    rolloverState_->setWordWrap(true);
+    rolloverLayout->addWidget(rolloverState_);
+    auto *rolloverNote = new QLabel(QStringLiteral(
+        "Ověřeno pouze pro HW profil 0 při 1000 Hz. Uložení změní jediný "
+        "bajt konfigurace (0x0014). Před zápisem se zálohuje 192 bajtů. "
+        "Změna může přetrvat odpojení klávesnice."), rolloverGroup);
+    rolloverNote->setWordWrap(true);
+    rolloverLayout->addWidget(rolloverNote);
+    rolloverActionStatus_ = new QLabel(rolloverGroup);
+    rolloverActionStatus_->setWordWrap(true);
+    rolloverActionStatus_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    rolloverLayout->addWidget(rolloverActionStatus_);
+    preferencesLayout->addWidget(rolloverGroup);
+
+    auto *pollingGroup = new QGroupBox(QStringLiteral("Polling rate (profil 0)"), preferences);
+    auto *pollingLayout = new QVBoxLayout(pollingGroup);
+    auto *pollingRow = new QHBoxLayout;
+    pollingRow->addWidget(new QLabel(QStringLiteral("Frekvence:"), pollingGroup));
+    pollingSelect_ = new QComboBox(pollingGroup);
+    pollingSelect_->addItem(QStringLiteral("1000 Hz"), 0);
+    pollingSelect_->addItem(QStringLiteral("500 Hz"), 1);
+    pollingSelect_->addItem(QStringLiteral("250 Hz"), 2);
+    pollingSelect_->addItem(QStringLiteral("125 Hz"), 3);
+    pollingRow->addWidget(pollingSelect_, 1);
+    pollingApplyButton_ = new QPushButton(QStringLiteral("Uložit do klávesnice"), pollingGroup);
+    pollingRow->addWidget(pollingApplyButton_);
+    pollingLayout->addLayout(pollingRow);
+    pollingState_ = new QLabel(QStringLiteral("Stav klávesnice se načítá."), pollingGroup);
+    pollingState_->setWordWrap(true);
+    pollingLayout->addWidget(pollingState_);
+    auto *pollingNote = new QLabel(QStringLiteral(
+        "Odvozeno z originálního softwaru GK650K, zatím bez měření skutečné frekvence. "
+        "Zápis mění jediný bajt (0x0016), předem zálohuje 192 bajtů konfigurace "
+        "a po zápisu porovná celý blok. Při jiné frekvenci než 1000 Hz je "
+        "přepínání 6KRO/NKRO dočasně vypnuté, dokud kombinaci neověříme."), pollingGroup);
+    pollingNote->setWordWrap(true);
+    pollingLayout->addWidget(pollingNote);
+    pollingActionStatus_ = new QLabel(pollingGroup);
+    pollingActionStatus_->setWordWrap(true);
+    pollingActionStatus_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    pollingLayout->addWidget(pollingActionStatus_);
+    preferencesLayout->addWidget(pollingGroup);
+    auto *sideLedGroup = new QGroupBox(QStringLiteral("Boční RGB (profil 0)"), preferences);
+    auto *sideLedLayout = new QVBoxLayout(sideLedGroup);
+    auto *sideLedRow = new QHBoxLayout;
+    sideLedRow->addWidget(new QLabel(QStringLiteral("Režim:"), sideLedGroup));
+    sideLedSelect_ = new QComboBox(sideLedGroup);
+    for (int i = 0; i < static_cast<int>(side_led::kModes.size()); ++i) {
+        sideLedSelect_->addItem(QStringLiteral("%1. %2")
+            .arg(i + 1)
+            .arg(QString::fromUtf8(side_led::kNames[static_cast<std::size_t>(i)])), i);
+    }
+    sideLedRow->addWidget(sideLedSelect_, 1);
+    sideLedApplyButton_ = new QPushButton(QStringLiteral("Uložit do klávesnice"), sideLedGroup);
+    sideLedRow->addWidget(sideLedApplyButton_);
+    sideLedLayout->addLayout(sideLedRow);
+    sideLedState_ = new QLabel(QStringLiteral("Stav klávesnice se načítá."), sideLedGroup);
+    sideLedState_->setWordWrap(true);
+    sideLedLayout->addWidget(sideLedState_);
+    auto *sideLedNote = new QLabel(QStringLiteral(
+        "Režimy a jejich názvy byly ověřeny na skutečných bočních LED; "
+        "přímé přepnutí z azurové na modrou bylo potvrzeno v GUI. "
+        "Při uložení se zapisují pouze tři bajty 0x001B–0x001D, "
+        "předem se zálohuje 192 bajtů. Samostatný jas a rychlost "
+        "bočního osvětlení zatím nejsou doloženy."), sideLedGroup);
+    sideLedNote->setWordWrap(true);
+    sideLedLayout->addWidget(sideLedNote);
+    sideLedActionStatus_ = new QLabel(sideLedGroup);
+    sideLedActionStatus_->setWordWrap(true);
+    sideLedActionStatus_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    sideLedLayout->addWidget(sideLedActionStatus_);
+    preferencesLayout->addWidget(sideLedGroup);
     auto *windowGroup = new QGroupBox(QStringLiteral("Okno a systémová oblast"), preferences);
     auto *windowLayout = new QVBoxLayout(windowGroup);
     trayEnabled_ = new QCheckBox(QStringLiteral("Zobrazovat ikonu v systémové oblasti"), windowGroup);
@@ -559,7 +651,8 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent)
     generalLayout->addWidget(themeNote);
     preferencesLayout->addWidget(generalGroup);
     preferencesLayout->addStretch();
-    tabs->addTab(preferences, QStringLiteral("Nastavení"));
+    preferencesScroll->setWidget(preferences);
+    tabs->addTab(preferencesScroll, QStringLiteral("Nastavení"));
 
     refreshTimer_ = new QTimer(this);
     refreshTimer_->setInterval(15000);
@@ -569,6 +662,18 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent)
     });
     refreshTimer_->start();
     connect(refreshButton_, &QPushButton::clicked, this, [this] { refresh(); });
+    connect(rolloverSelect_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int) { updateRolloverControls(); });
+    connect(rolloverApplyButton_, &QPushButton::clicked,
+            this, [this] { applyRollover(); });
+    connect(pollingSelect_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int) { updatePollingControls(); });
+    connect(pollingApplyButton_, &QPushButton::clicked,
+            this, [this] { applyPollingRate(); });
+    connect(sideLedSelect_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int) { updateSideLedControls(); });
+    connect(sideLedApplyButton_, &QPushButton::clicked,
+            this, [this] { applySideLedMode(); });
     connect(rgbTable_, &QTableWidget::itemSelectionChanged, this, [this] {
         if (auto *item = rgbTable_->currentItem()) {
             selectedSlot_ = item->data(Qt::UserRole).toInt();
@@ -707,6 +812,13 @@ void MainWindow::rememberWindowGeometry()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (backupProcess_) {
+        event->ignore();
+        QMessageBox::warning(this, QStringLiteral("Probíhá práce se zálohou"),
+            QStringLiteral("Počkej na dokončení operace se zálohou. "
+                           "Ukončení by mohlo přerušit obnovu RGB bank."));
+        return;
+    }
     if (mappingPhase_ == MappingPhase::ProbeRgb) stopRgbProbe();
     if (mappingPhase_ == MappingPhase::LearnKeys) stopKeyLearning();
     if (preview_) finishPreview(QStringLiteral("Náhled při zavření ukončen."));
@@ -819,6 +931,7 @@ void MainWindow::restoreWindow()
 
 void MainWindow::toggleWindow()
 {
+    if (backupProcess_) { restoreWindow(); return; }
     if (isVisible() && !isMinimized()) {
         rememberWindowGeometry();
         hide();
@@ -830,6 +943,12 @@ void MainWindow::toggleWindow()
 
 void MainWindow::quitFromTray()
 {
+    if (backupProcess_) {
+        restoreWindow();
+        QMessageBox::warning(this, QStringLiteral("Probíhá práce se zálohou"),
+            QStringLiteral("Během exportu nebo obnovy RGB bank nelze aplikaci ukončit."));
+        return;
+    }
     quitRequested_ = true;
     trayClickTimer_->stop();
     close();
@@ -1039,8 +1158,21 @@ void MainWindow::finishPreview(const QString &message)
 
 void MainWindow::refresh(bool automatic)
 {
-    if (refreshInProgress_ || preview_ || mappingPhase_ != MappingPhase::Idle) return;
-    if (automatic && effectsEdited_) return;
+    if (backupProcess_ || refreshInProgress_ || preview_ || mappingPhase_ != MappingPhase::Idle) return;
+    if (automatic && (effectsEdited_ || rolloverUncertain_)) return;
+    if (automatic && loadedSnapshot_.ok && loadedSnapshot_.profile == 0 &&
+        loadedSnapshot_.pollingRate == 0 &&
+        (loadedSnapshot_.rolloverMode == 0 || loadedSnapshot_.rolloverMode == 1) &&
+        rolloverSelect_ && rolloverSelect_->currentData().isValid() &&
+        rolloverSelect_->currentData().toInt() != loadedSnapshot_.rolloverMode) return;
+    if (automatic && loadedSnapshot_.ok && loadedSnapshot_.profile == 0 &&
+        loadedSnapshot_.pollingRate >= 0 && loadedSnapshot_.pollingRate <= 3 &&
+        pollingSelect_ && pollingSelect_->currentData().isValid() &&
+        pollingSelect_->currentData().toInt() != loadedSnapshot_.pollingRate) return;
+    if (automatic && loadedSnapshot_.ok && loadedSnapshot_.profile == 0 &&
+        side_led::validIndex(loadedSnapshot_.sideLedMode) &&
+        sideLedSelect_ && sideLedSelect_->currentData().isValid() &&
+        sideLedSelect_->currentData().toInt() != loadedSnapshot_.sideLedMode) return;
     if (colorsDiffer()) {
         if (automatic) return;
         if (QMessageBox::question(this, QStringLiteral("Zahodit úpravy?"),
@@ -1052,6 +1184,19 @@ void MainWindow::refresh(bool automatic)
     refreshButton_->setEnabled(false);
     const KeyboardSnapshot state = readKeyboardSnapshot();
     loadedSnapshot_ = state;
+    rolloverUncertain_ = !state.ok;
+    if (state.ok && (state.rolloverMode == 0 || state.rolloverMode == 1)) {
+        const QSignalBlocker blocker(rolloverSelect_);
+        rolloverSelect_->setCurrentIndex(rolloverSelect_->findData(state.rolloverMode));
+    }
+    if (state.ok && state.pollingRate >= 0 && state.pollingRate <= 3) {
+        const QSignalBlocker blocker(pollingSelect_);
+        pollingSelect_->setCurrentIndex(pollingSelect_->findData(state.pollingRate));
+    }
+    if (state.ok && side_led::validIndex(state.sideLedMode)) {
+        const QSignalBlocker blocker(sideLedSelect_);
+        sideLedSelect_->setCurrentIndex(sideLedSelect_->findData(state.sideLedMode));
+    }
     status_->setText(QString::fromStdString(state.message));
     path_->setText(state.devicePath.empty() ? QStringLiteral("–") :
                    QString::fromStdString(state.devicePath));
@@ -1119,4 +1264,8 @@ void MainWindow::refresh(bool automatic)
     refreshInProgress_ = false;
     updateRgbControls();
     updateMappingControls();
+    updateRolloverControls();
+    updatePollingControls();
+    updateSideLedControls();
+    updateBackupControls();
 }

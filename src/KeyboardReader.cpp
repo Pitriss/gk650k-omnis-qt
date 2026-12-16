@@ -1,8 +1,9 @@
 #include "KeyboardReader.h"
 #include "EvisionProtocol.h"
 #include "KeyboardEffects.h"
+#include "SideLedModes.h"
 
-#include <hidapi/hidapi.h>
+#include <hidapi.h>
 
 #include <algorithm>
 #include <array>
@@ -174,6 +175,13 @@ KeyboardSnapshot readKeyboardSnapshot()
         state.modeColor = rgbHex(data[5], data[6], data[7]);
         state.customBank = data[0x19];
         state.effectPreset = data[0x11];
+        // The relative positions are 0x13 and 0x15 in a profile block.
+        // Changes are currently allowed only for the verified profile 0.
+        state.rolloverMode = data[0x13];
+        state.pollingRate = data[0x15];
+        // 1-based profile block starts at absolute config offset 0x0001.
+        state.sideLedBytes = {{data[0x1A], data[0x1B], data[0x1C]}};
+        state.sideLedMode = side_led::indexOf(state.sideLedBytes);
         std::copy_n(data.begin(), state.modeParameters.size(),
                     state.modeParameters.begin());
         state.ok = true;

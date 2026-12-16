@@ -3,7 +3,7 @@
 #include "KeyboardReader.h"
 #include "EvisionProtocol.h"
 
-#include <hidapi/hidapi.h>
+#include <hidapi.h>
 
 #include <cstdint>
 #include <string>

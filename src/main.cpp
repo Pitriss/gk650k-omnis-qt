@@ -27,10 +27,14 @@ int main(int argc, char *argv[])
                   << "Custom bank: " << snapshot.customBank << '\n';
         return 0;
     }
+    // Headless constructor smoke test: catch early widget/signal crashes in CI.
+    // It does not show the window or enter the event loop.
+    const bool smokeGuiStartup = argc == 2 && std::string(argv[1]) == "--smoke-test-gui";
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("Pitriss"));
     QCoreApplication::setApplicationName(QStringLiteral("gk650k-omnis-qt"));
     MainWindow window;
+    if (smokeGuiStartup) return 0;
     window.show();
     return app.exec();
 }

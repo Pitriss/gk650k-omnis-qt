@@ -1,7 +1,7 @@
-# Grafické rozhraní GK650K Omnis (v0.8.0)
+# Grafické rozhraní GK650K Omnis
 
-Qt6 Widgets aplikace má záložky **Přehled**, **RGB editor**, **Mapování**
-a **Nastavení**.
+Aplikace nabízí záložky **Přehled**, **RGB editor**, **Efekty**,
+**Zálohy**, **Mapování** a **Nastavení**.
 
 ## RGB editor
 
@@ -28,6 +28,49 @@ a **Nastavení**.
   nemění. Firmware není nikdy přepisován.
 - Když je jas klávesnice 0 (`gk650k-omnis-dim off`), náhled se nespustí.
 - Automatické aktualizace nikdy nepřepisují rozpracované barvy.
+
+## Přepínání 6KRO/NKRO (profil 0)
+
+V záložce **Nastavení** je hardwarový přepínač **6KRO / NKRO**. Umožní
+zapisovat pouze na GK650K `3299:4EA2`, v aktivním profilu **0** a při hodnotě
+polling rate `0x00` (1000 Hz). Aktuální nastavení se vždy načítá ze zařízení.
+Přepnutí se neprovede samotnou změnou výběru, pouze tlačítkem
+**Uložit do klávesnice**. Další potvrzovací dialog Ano/Ne se nezobrazuje.
+
+Program při uzamčené konfiguraci načte všech 192 bajtů, ověří aktuální stav,
+vytvoří a znovu přečte zálohu JSON v
+`$XDG_STATE_HOME/gk650k-omnis-qt/backups/` (výchozí
+`~/.local/state/gk650k-omnis-qt/backups/`) a teprve poté odešle sekvenci
+`BEGIN_CONFIGURE (0x01)`, jediný bajt `WRITE_CONFIG (0x06)` na offset
+`0x0014` (`1 = 6KRO`, `0 = NKRO`) a `END_CONFIGURE (0x02)`.
+Po zápisu znovu načte všech 192 bajtů a odmítne úspěch, pokud se změnil
+jakýkoli jiný offset. Při chybě se pokusí automaticky vrátit původní příznak,
+a pokud je stav stále odlišný, nabídne samostatný pokus o návrat.
+
+Tento zápis **není dočasný**. Případné přežití odpojení USB zatím nebylo
+samostatně potvrzeno. Při neúspěšném zápisu je nutné před další změnou
+obnovit stav tlačítkem **Načíst stav**. RGB banky ani polling rate se
+nepřepisují; rozpracované změny RGB editoru přepínač nezahazuje.
+
+## Polling rate 1000/500/250/125 Hz (profil 0)
+
+Záložka **Nastavení** zobrazuje raw konfiguraci `READ_CONFIG`, offset `0x0016`.
+Mapování raw hodnot (`0 = 1000`, `1 = 500`, `2 = 250`, `3 = 125 Hz`)
+pochází z originálního softwaru GK650K 1.0.1.2. Ještě nebylo přímo
+ověřeno měřením USB reportů na hardwaru.
+
+Změna se provede po stisku **Uložit do klávesnice** bez dalšího
+potvrzovacího dialogu. Vyžaduje podporovaný profil 0, známý NKRO flag
+0/1 a přístup ke klávesnici. Před jediným `WRITE_CONFIG` bajtem `0x0016`
+se zálohuje 192 bajtů do `~/.local/state/gk650k-omnis-qt/backups/`
+(respektuje se `XDG_STATE_HOME`), pak se porovná celá konfigurace.
+Pokud kontrola selže, zkusí se vrátit předchozí raw hodnota.
+Polling rate ani NKRO nepřepisují RGB banky.
+
+**Dosud ověřené přepínání NKRO** zůstává pro bezpečnost povoleno jen při
+polling rate 1000 Hz. Při jiné nastavené frekvenci ho lze znovu povolit
+vrácením polling rate na 1000 Hz. To není důkaz, že NKRO při nižších
+frekvencích nefunguje, pouze dosud netestovaná kombinace.
 
 ## Správa bank 0–9, export a import
 
@@ -200,12 +243,43 @@ jej obnovte příkazem `on`.
 Samostatná záložka **Efekty** nabízí 18 hardwarových efektů EVision V2
 a návrat do režimu Custom. Režim je oddělený od správy RGB bank,
 které zůstávají uložené. Parametry jsou podle schopností efektu
-povolované nebo skryté: rychlost 0–5, směr 0/1, pevná/náhodná
-barva, Surmount preset a jas 0–10 (nad 4 experimentální).
-Na GK650K Omnis je význam surového příznaku barev opačný než v generické
-implementaci EVision V2: hodnota `0x00` aktivuje **náhodné barvy** a nenulová
-hodnota používá **pevně nastavenou barvu**. Checkbox **Náhodné barvy** proto
-odpovídá reálnému výsledku a zůstává správný i po opětovném načtení stavu.
+povolované nebo skryté: rychlost 0–5, pevná barva / původní barvy,
+Surmount preset a jas 0–10 (nad 4 experimentální). Pět ověřených režimů
+`0x01`, `0x02`, `0x03`, `0x0C`, `0x12` má v seznamu samostatnou variantu
+**Obrácený** se směrem 1; standardní položka používá směr 0. Po načtení
+klávesnice se správná varianta vybere podle skutečného směru.
+
+Checkbox **Původní barvy** používá pro GK650K Omnis ověřenou polaritu:
+`0x00` znamená původní firmware vícebarevný vzor, `0xFF` pevnou RGB barvu.
+Vnitřní pojmenování `randomColor` zůstává zachované kvůli kompatibilitě,
+ale není důkaz, že firmware tyto barvy generuje náhodně.
+
+Fyzické testy prokázaly vliv rychlosti také u `0x06` Static, `0x12` Rainbow
+Wave (circle) a `0x11` Surmount (návrat odstínu po kumulativních stiscích).
+U `0x0A` Starlight (fast) přepínání původních/pevných barev ani pevného RGB
+nevykázalo pozorovatelný rozdíl při speed 0 ani speed 3: tyto ovladače
+proto pro režim `0x0A` nejsou nabízeny.
+
+### Ověřené Fn zkratky GK650K Omnis
+
+Pořadí tří následných stisků jednotlivých kombinací jsme ověřili čtením
+`READ_CONFIG 0x05`, bajtu `0x0001`, na skutečném zařízení `3299:4EA2`.
+Výběrový seznam efektů zobrazuje odpovídající zkratku a pořadí
+(`1/3` až `3/3`), ale nadále uchovává původní HID hodnoty.
+
+| Zkratka | 1. stisk | 2. stisk | 3. stisk |
+|---|---|---|---|
+| Fn + Ins | `0x04` | `0x05` | `0x06` |
+| Fn + Home | `0x08` | `0x07` | `0x09` |
+| Fn + PgUp | `0x0D` | `0x0E` | `0x0F` |
+| Fn + Del | `0x01` | `0x02` | `0x03` |
+| Fn + End | `0x0B` | `0x0A` | `0x0C` |
+| Fn + PgDn | `0x10` | `0x11` | `0x12` |
+
+Všechny režimy `0x01–0x12` jsou zastoupené právě jednou. Po každém stisku
+se měnil výhradně bajt režimu, a `Fn + 0` obnovilo výchozí Custom banku 9.
+Jde o ověření kódů a jejich pořadí, nikoliv o nové vizuální ověření
+anglických názvů efektů.
 
 Tlačítko **Použít efekt** zapíše pouze aktivní profil; zápis není
 časově omezený náhled. Poté se ověří znovunačtením. Aplikace před zápisem
@@ -215,3 +289,87 @@ Původní obsah RGB bank a poslední zvolená Custom banka zůstávají zachová
 Při jasu nad 5 je opravený také `gk650k-omnis-dim`: stavový
 soubor i hardwarové čtení dovolují rozsah 0–10, takže `off` a `on`
 obnoví původní hodnotu.
+
+## Boční RGB (ověřené režimy, experimentální další parametry)
+
+V záložce **Nastavení** je výběr 12 vizuálně ověřených režimů, odpovídající
+jednomu cyklu Fn+F12 na GK650K Omnis 3299:4EA2. Přímý zápis z Qt editoru
+byl také vizuálně ověřen pro přepnutí z azurové na modrou. Absolutní offsety
+konfiguračních trojic jsou `0x001B`, `0x001C`, `0x001D`:
+
+| Číslo | Název | 0x1B–0x1D |
+|---:|---|---|
+| 1 | Azurová | `04 04 00` |
+| 2 | Modrá | `04 05 00` |
+| 3 | Fialová | `04 06 00` |
+| 4 | Vypnuto | `05 00 00` |
+| 5 | Duha (zdola nahoru) | `01 00 00` |
+| 6 | Střídající se barvy | `02 00 00` |
+| 7 | Duhový dech (nízký jas) | `03 00 00` |
+| 8 | Statická duha | `04 00 01` |
+| 9 | Červená | `04 00 00` |
+| 10 | Žlutá/oranžová | `04 01 00` |
+| 11 | Žlutozelená | `04 02 00` |
+| 12 | Zelená | `04 03 00` |
+
+Po 12 stiscích Fn+F12 se celý 192bajtový snímek vrátil do výchozího stavu.
+Režimy nejsou nezávislé parametry. GUI připouští pouze těchto dvanáct
+hodnot a jen HW profil 0.
+
+Po stisku **Uložit do klávesnice** bez dalšího dialogu se zálohuje
+192 bajtů a odešle jeden 3bajtový `WRITE_CONFIG` na offsetu `0x001B`;
+po zápisu porovná celý 192bajtový blok.
+V případě selhání se pokusí obnovit pouze původní trojici a znovu
+zkontrolovat celou konfiguraci. Přímé přepnutí režimu 1 → 2 bylo potvrzeno vizuálně; všechny ostatní názvy byly
+ověřeny pozorováním bočního osvětlení. Nejde o aktualizaci firmwaru
+ani o zápis do bank hlavního RGB.
+
+Manuál uvádí Fn+šipky pro jas a rychlost obecného podsvícení, ale samostatný
+jas nebo rychlost bočního RGB nepopisuje. Originální Windows software má
+posuvníky jasu a rychlosti hlavního osvětlení, ne samostatné boční ovladače.
+Dokud nejsou tyto parametry pro boční LED hardwarově ověřené, GUI je
+nenabízí a nic do neznámých offsetů nezapisuje.
+
+Read-only diagnostika Fn+šipek v režimu bočního RGB `03 00 00` zaznamenala
+Fn+dolů/nahoru jako změnu jasu `0x0002` (`05 → 04 → 05`) a
+Fn+vlevo/vpravo jako změnu rychlosti `0x0003` (`00 → 01 → 00`).
+Boční trojice `0x001B–0x001D` se nezměnila a po každém návratu byla
+celá 192bajtová konfigurace shodná s původní. Nejde o důkaz samostatného
+řízení jasu či rychlosti bočního RGB; vizuální dopad na boční LED nebyl
+v diagnostickém výstupu popsán.
+
+## Úplné zálohy a obnova RGB
+
+Samostatná záložka **Zálohy** používá dva skripty již otestované na skutečné
+GK650K. Nástroje jsou vloženy jako Qt resources do aplikace, proto není nutné
+udržovat pomocné skripty v pracovním adresáři ani u instalovaného programu.
+Pro běh je potřeba `bash` a `python3` a přístup k vendor HID rozhraní.
+
+- **Exportovat celou konfiguraci…** vyvolá pouze čtecí exportér se dvěma
+  kompletními průchody. Ukládá 4 484 bajtů binárního obsahu do jednoho JSON:
+  193 bajtů konfigurace tří profilů, deset 378bajtových RGB bank, 378+126
+  bajtů tabulek kláves a 7 bajtů schopností zařízení. Soubor zvolený uživatelem
+  nesmí existovat, aby nebyl přepsán.
+- **Vybrat JSON…** načte cestu k existujícímu úplnému exportu;
+  **Ověřit JSON** zkontroluje schéma a všechny SHA-256 bez kontaktu s HID.
+- **Zkontrolovat rozdíly (dry-run)** načte aktuální stav dvakrát, porovná jej
+  s ověřenou zálohou a odmítne rozdíl v jakékoli nevybrané oblasti.
+  Pokud se vybrané banky liší, povolí tlačítko pro obnovu.
+- **Obnovit vybrané RGB banky** se aktivuje pouze po úspěšném dry-runu.
+  Kromě kontroly nezměněného souboru JSON provede importér opět vlastní
+  preflight, trvalou předimportní zálohu, kontrolu těsně před zápisem,
+  7 paketů `0x0B` na každou skutečně změněnou banku a kontrolu po každé
+  transakci. Zápis jiných konfiguračních oblastí není implementován.
+
+Zálohy vytvořené před importem se ukládají do
+`$XDG_STATE_HOME/gk650k-omnis-qt/backups/` (standardně
+`~/.local/state/gk650k-omnis-qt/backups/`). Zůstanou dostupné i po zavření
+aplikace. Během běžící operace jsou ostatní záložky zamčené a aplikace
+neumožní ukončení tlačítkem zavřít ani akcí v tray. Nedochází k dotazu
+Ano/Ne u NKRO, polling rate ani bočního RGB.
+
+**Limity:** neimportují se profily, mapování kláves, fyzické pozice, makra ani
+firmware. Vícebanková obnova není atomická a její návrat při výpadku USB nebo
+napájení nelze zaručit. Pro úplný export ani pro dry-run se do klávesnice
+nezapisují žádná nastavení. Samotná akce obnovení zapisuje pouze vybrané
+RGB banky. Změny neuložené v RGB editoru nejsou obsahem exportu a blokují import.

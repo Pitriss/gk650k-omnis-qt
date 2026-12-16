@@ -1,7 +1,7 @@
 #include "EvisionProtocol.h"
 #include "KeyboardReader.h"
 
-#include <hidapi/hidapi.h>
+#include <hidapi.h>
 
 #include <algorithm>
 #include <array>

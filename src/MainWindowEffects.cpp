@@ -56,9 +56,21 @@ void MainWindow::setupEffectsTab(QTabWidget *tabs)
 
     auto *group = new QGroupBox(QStringLiteral("Efekt aktivn\u00edho profilu"), page);
     auto *form = new QFormLayout(group);
+    effectFormLayout_ = form;
     effectModeInput_ = new QComboBox(group);
     for (const auto &mode : keyboard_effects::kModes) {
-        effectModeInput_->addItem(QString::fromLatin1(mode.name), static_cast<int>(mode.value));
+        const auto shortcut = keyboard_effects::fnAssignment(mode.value);
+        const QString baseName = QString::fromLatin1(mode.name);
+        const QString shortcutLabel = shortcut.key
+            ? QStringLiteral("  (Fn + %1, %2/3)")
+                  .arg(QString::fromLatin1(shortcut.key)).arg(shortcut.step)
+            : QString();
+        effectModeInput_->addItem(baseName + shortcutLabel,
+            keyboard_effects::selectorData(mode.value));
+        if (mode.flags & keyboard_effects::kDirection) {
+            effectModeInput_->addItem(baseName + QStringLiteral(" Obrácený") + shortcutLabel,
+                keyboard_effects::selectorData(mode.value, true));
+        }
     }
     form->addRow(QStringLiteral("Re\u017eim:"), effectModeInput_);
 
@@ -76,12 +88,7 @@ void MainWindow::setupEffectsTab(QTabWidget *tabs)
     effectSpeedInput_->setToolTip(QStringLiteral("0 = nejrychlej\u0161\u00ed, 5 = nejpomalej\u0161\u00ed"));
     form->addRow(QStringLiteral("Rychlost:"), effectSpeedInput_);
 
-    effectDirectionInput_ = new QComboBox(group);
-    effectDirectionInput_->addItem(QStringLiteral("Sm\u011br 0"), 0);
-    effectDirectionInput_->addItem(QStringLiteral("Sm\u011br 1 (opa\u010dn\u00fd)"), 1);
-    form->addRow(QStringLiteral("Sm\u011br:"), effectDirectionInput_);
-
-    effectRandomInput_ = new QCheckBox(QStringLiteral("N\u00e1hodn\u00e9 barvy"), group);
+    effectRandomInput_ = new QCheckBox(QStringLiteral("Původní barvy"), group);
     form->addRow(QString(), effectRandomInput_);
 
     effectColorButton_ = new QPushButton(group);
@@ -108,7 +115,7 @@ void MainWindow::setupEffectsTab(QTabWidget *tabs)
     effectStatus_->setWordWrap(true);
     layout->addWidget(effectStatus_);
     auto *note = new QLabel(QStringLiteral(
-        "Rychlost a sm\u011br nejsou dostupn\u00e9 u v\u0161ech re\u017eim\u016f. "
+        "Rychlost není dostupná u všech režimů; obrácené směry jsou v seznamu efektů. "
         "Re\u017eim Custom znovu pou\u017eije naposledy zvolenou RGB banku. "
         "Kdy\u017e je aktivn\u00ed gk650k-omnis-dim off, zm\u011bna efektu je zablokov\u00e1. "
         "P\u0159\u00edkaz WRITE_CONFIG ukl\u00e1d\u00e1 nastaven\u00ed do kl\u00e1vesnice; "
@@ -124,8 +131,6 @@ void MainWindow::setupEffectsTab(QTabWidget *tabs)
     connect(effectBrightnessInput_, QOverload<int>::of(&QSpinBox::valueChanged),
             this, [this](int) { effectsEdited_ = true; updateEffectControls(); });
     connect(effectSpeedInput_, QOverload<int>::of(&QSpinBox::valueChanged),
-            this, [this](int) { effectsEdited_ = true; updateEffectControls(); });
-    connect(effectDirectionInput_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int) { effectsEdited_ = true; updateEffectControls(); });
     connect(effectPresetInput_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int) { effectsEdited_ = true; updateEffectControls(); });
@@ -155,18 +160,17 @@ void MainWindow::loadEffectsFromSnapshot()
     const QSignalBlocker modeBlock(effectModeInput_);
     const QSignalBlocker brightnessBlock(effectBrightnessInput_);
     const QSignalBlocker speedBlock(effectSpeedInput_);
-    const QSignalBlocker directionBlock(effectDirectionInput_);
     const QSignalBlocker randomBlock(effectRandomInput_);
     const QSignalBlocker presetBlock(effectPresetInput_);
 
     effectModeInput_->setCurrentIndex(loadedSnapshot_.ok
-        ? effectModeInput_->findData(loadedSnapshot_.mode) : -1);
+        ? effectModeInput_->findData(keyboard_effects::selectorFromSnapshot(
+              static_cast<std::uint8_t>(loadedSnapshot_.mode), loadedSnapshot_.direction))
+        : -1);
     if (loadedSnapshot_.brightness >= 0 && loadedSnapshot_.brightness <= 10)
         effectBrightnessInput_->setValue(loadedSnapshot_.brightness);
     if (keyboard_effects::validSpeed(loadedSnapshot_.speed))
         effectSpeedInput_->setValue(loadedSnapshot_.speed);
-    if (keyboard_effects::validDirection(loadedSnapshot_.direction))
-        effectDirectionInput_->setCurrentIndex(loadedSnapshot_.direction);
     effectRandomInput_->setChecked(loadedSnapshot_.randomColor);
     if (keyboard_effects::validPreset(loadedSnapshot_.effectPreset))
         effectPresetInput_->setCurrentIndex(loadedSnapshot_.effectPreset);
@@ -190,17 +194,29 @@ void MainWindow::updateEffectControls()
     const bool busy = static_cast<bool>(preview_) || refreshInProgress_ ||
                       mappingPhase_ != MappingPhase::Idle;
     const bool ready = loadedSnapshot_.ok && !busy;
-    const auto *mode = keyboard_effects::find(static_cast<std::uint8_t>(
+    const auto *mode = keyboard_effects::find(keyboard_effects::modeFromSelector(
         effectModeInput_->currentData().toInt()));
     const unsigned flags = mode ? mode->flags : 0;
     effectModeInput_->setEnabled(ready);
     effectBrightnessInput_->setEnabled(ready && mode);
-    effectSpeedInput_->setEnabled(ready && (flags & keyboard_effects::kSpeed));
-    effectDirectionInput_->setEnabled(ready && (flags & keyboard_effects::kDirection));
-    effectRandomInput_->setEnabled(ready && (flags & keyboard_effects::kRandomColor));
-    effectColorButton_->setEnabled(ready && (flags & keyboard_effects::kColor) &&
+    const bool hasSpeed = flags & keyboard_effects::kSpeed;
+    const bool hasOriginalColors = flags & keyboard_effects::kRandomColor;
+    const bool hasFixedColor = flags & keyboard_effects::kColor;
+    const bool hasPreset = flags & keyboard_effects::kSurmountPreset;
+    // Keep unsupported controls and their form labels out of the layout.
+    const auto showField = [this](QWidget *field, bool visible) {
+        if (auto *label = effectFormLayout_->labelForField(field)) label->setVisible(visible);
+        field->setVisible(visible);
+    };
+    showField(effectSpeedInput_, hasSpeed);
+    showField(effectRandomInput_, hasOriginalColors);
+    showField(effectColorButton_, hasFixedColor);
+    showField(effectPresetInput_, hasPreset);
+    effectSpeedInput_->setEnabled(ready && hasSpeed);
+    effectRandomInput_->setEnabled(ready && hasOriginalColors);
+    effectColorButton_->setEnabled(ready && hasFixedColor &&
                                    !effectRandomInput_->isChecked());
-    effectPresetInput_->setEnabled(ready && (flags & keyboard_effects::kSurmountPreset));
+    effectPresetInput_->setEnabled(ready && hasPreset);
     effectApplyButton_->setEnabled(ready && mode && effectsEdited_);
 }
 
@@ -208,7 +224,7 @@ void MainWindow::applyHardwareEffect()
 {
     if (!loadedSnapshot_.ok || preview_ || refreshInProgress_ ||
         mappingPhase_ != MappingPhase::Idle || !effectsEdited_) return;
-    const auto *mode = keyboard_effects::find(static_cast<std::uint8_t>(
+    const auto *mode = keyboard_effects::find(keyboard_effects::modeFromSelector(
         effectModeInput_->currentData().toInt()));
     if (!mode) return;
     if (colorsDiffer() && QMessageBox::question(this,
@@ -222,7 +238,8 @@ void MainWindow::applyHardwareEffect()
     target.speed = (mode->flags & keyboard_effects::kSpeed)
         ? effectSpeedInput_->value() : loadedSnapshot_.speed;
     target.direction = (mode->flags & keyboard_effects::kDirection)
-        ? effectDirectionInput_->currentData().toInt() : loadedSnapshot_.direction;
+        ? keyboard_effects::directionFromSelector(effectModeInput_->currentData().toInt())
+        : loadedSnapshot_.direction;
     target.randomColors = (mode->flags & keyboard_effects::kRandomColor)
         ? effectRandomInput_->isChecked() : loadedSnapshot_.randomColor;
     QColor color(QString::fromStdString(loadedSnapshot_.modeColor));

@@ -1,4 +1,6 @@
 #include "EvisionProtocol.h"
+#include "RolloverConfig.h"
+#include "SideLedModes.h"
 
 #include <array>
 #include <iostream>
@@ -94,15 +96,162 @@ int main()
     catch (const std::invalid_argument &) { rejected = true; }
     require(rejected);
 
+    // Profile-0 NKRO transaction must be one and only one byte at 0x0014.
+    const auto nkro = ev2::makeRolloverWriteRequest(0, 0);
+    const auto sixKro = ev2::makeRolloverWriteRequest(0, 1);
+    require(nkro.size() == 64 && nkro[0] == 4 && nkro[1] == 0x1B &&
+            nkro[2] == 0 && nkro[3] == 6 && nkro[4] == 1 &&
+            nkro[5] == 0x14 && nkro[6] == 0 && nkro[7] == 0 &&
+            nkro[8] == 0 && nkro[9] == 0);
+    require(sixKro[1] == 0x1C && sixKro[8] == 1);
+    require(ev2::parseConfigureReply(nkro, nkro.data(), nkro.size(), error));
+    rejected = false;
+    try { (void)ev2::makeRolloverWriteRequest(1, 0); }
+    catch (const std::invalid_argument &) { rejected = true; }
+    require(rejected);
+    rejected = false;
+    try { (void)ev2::makeRolloverWriteRequest(0, 2); }
+    catch (const std::invalid_argument &) { rejected = true; }
+    require(rejected);
+    // Polling writes are one byte at 0x0016. These are raw OEM values.
+    for (std::uint8_t rate = 0; rate <= 3; ++rate) {
+        const auto polling = ev2::makePollingWriteRequest(0, rate);
+        require(polling.size() == 64 && polling[0] == 0x04 &&
+                polling[1] == static_cast<unsigned char>(0x1D + rate) &&
+                polling[2] == 0 && polling[3] == 0x06 && polling[4] == 1 &&
+                polling[5] == 0x16 && polling[6] == 0 && polling[7] == 0 &&
+                polling[8] == rate && polling[9] == 0);
+        require(ev2::parseConfigureReply(polling, polling.data(), polling.size(), error));
+    }
+    rejected = false;
+    try { (void)ev2::makePollingWriteRequest(1, 0); }
+    catch (const std::invalid_argument &) { rejected = true; }
+    require(rejected);
+    rejected = false;
+    try { (void)ev2::makePollingWriteRequest(0, 4); }
+    catch (const std::invalid_argument &) { rejected = true; }
+    require(rejected);
+
+    require(side_led::kModes.size() == 12);
+    static_assert(side_led::kNames.size() == side_led::kModes.size(),
+                  "Side LED mode labels must correspond 1:1 to hardware tuples");
+    require(std::string(side_led::kNames[0]) == "Azurová");
+    require(std::string(side_led::kNames[3]) == "Vypnuto");
+    require(std::string(side_led::kNames[11]) == "Zelená");
+    for (std::size_t i = 0; i < side_led::kNames.size(); ++i)
+        require(side_led::kNames[i] && side_led::kNames[i][0] != '\0');
+    const std::array<side_led::Values, 12> observedModes = {{{4, 4, 0},
+        {4, 5, 0}, {4, 6, 0}, {5, 0, 0}, {1, 0, 0}, {2, 0, 0},
+        {3, 0, 0}, {4, 0, 1}, {4, 0, 0}, {4, 1, 0}, {4, 2, 0}, {4, 3, 0}}};
+    for (std::size_t index = 0; index < observedModes.size(); ++index) {
+        const auto tuple = observedModes[index];
+        require(side_led::kModes[index] == tuple);
+        require(side_led::indexOf(tuple) == static_cast<int>(index));
+        const auto write = ev2::makeSideLedWriteRequest(0, tuple);
+        require(write.size() == 64 && write[0] == 4 && write[3] == 6 &&
+                write[4] == 3 && write[5] == 0x1B && write[6] == 0 &&
+                write[7] == 0 && write[8] == tuple[0] &&
+                write[9] == tuple[1] && write[10] == tuple[2]);
+        std::uint16_t checksum = 0;
+        for (std::size_t i = 3; i < write.size(); ++i) checksum += write[i];
+        require(write[1] == (checksum & 255) && write[2] == (checksum >> 8));
+        for (std::size_t i = 11; i < write.size(); ++i) require(write[i] == 0);
+        require(ev2::parseConfigureReply(write, write.data(), write.size(), error));
+    }
+    require(!side_led::validIndex(-1) && !side_led::validIndex(12));
+    require(side_led::indexOf({{0, 0, 0}}) == -1);
+    rejected = false;
+    try { (void)ev2::makeSideLedWriteRequest(1, side_led::kModes[0]); }
+    catch (const std::invalid_argument &) { rejected = true; }
+    require(rejected);
+    rejected = false;
+    try { (void)ev2::makeSideLedWriteRequest(0, {{4, 7, 0}}); }
+    catch (const std::invalid_argument &) { rejected = true; }
+    require(rejected);
+
+    rollover_config::Image baseline{};
+    baseline[0] = 0;
+    baseline[1] = 0x14;
+    baseline[2] = 5;
+    baseline[0x1A] = 9;
+    baseline[rollover_config::kFlagOffset] = 1;
+    baseline[rollover_config::kPollingOffset] = 0;
+    std::copy(side_led::kModes[0].begin(), side_led::kModes[0].end(),
+              baseline.begin() + side_led::kOffset);
+    KeyboardSnapshot rollSnapshot;
+    rollSnapshot.ok = true;
+    rollSnapshot.profile = 0;
+    rollSnapshot.mapSize = 126;
+    rollSnapshot.mode = 0x14;
+    rollSnapshot.brightness = 5;
+    rollSnapshot.customBank = 9;
+    rollSnapshot.rolloverMode = 1;
+    rollSnapshot.pollingRate = 0;
+    std::copy_n(baseline.begin() + 1, 18, rollSnapshot.modeParameters.begin());
+    rollSnapshot.sideLedBytes = side_led::kModes[0];
+    rollSnapshot.sideLedMode = 0;
+    require(rollover_config::matchesSnapshot(baseline, rollSnapshot));
+    // A verified brightness write must not invalidate the next guarded edit.
+    auto brighter = baseline;
+    brighter[2] = 6;
+    auto updated = rollSnapshot;
+    updated.setVerifiedBrightness(6);
+    require(rollover_config::matchesSnapshot(brighter, updated));
+    require(!rollover_config::matchesSnapshot(baseline, updated));
+    auto changed = baseline;
+    changed[rollover_config::kFlagOffset] = 0;
+    require(rollover_config::onlyFlagChanged(baseline, changed, 0));
+    require(!rollover_config::onlyFlagChanged(baseline, changed, 1));
+    changed[0x1A] = 8; // an RGB bank change is never an acceptable side effect
+    require(!rollover_config::onlyFlagChanged(baseline, changed, 0));
+    rollSnapshot.pollingRate = 1;
+    require(!rollover_config::matchesSnapshot(baseline, rollSnapshot));
+    rollSnapshot.pollingRate = 0;
+    changed = baseline;
+    changed[rollover_config::kPollingOffset] = 1;
+    require(rollover_config::onlyPollingChanged(baseline, changed, 1));
+    require(!rollover_config::onlyPollingChanged(baseline, changed, 0));
+    changed[0x1A] = 8;
+    require(!rollover_config::onlyPollingChanged(baseline, changed, 1));
+    changed = baseline;
+    changed[rollover_config::kPollingOffset] = 3;
+    rollSnapshot.pollingRate = 3;
+    require(rollover_config::matchesSnapshot(changed, rollSnapshot));
+    changed[rollover_config::kPollingOffset] = 4;
+    rollSnapshot.pollingRate = 4;
+    require(!rollover_config::matchesSnapshot(changed, rollSnapshot));
+    rollSnapshot.pollingRate = 0;
+    rollSnapshot.profile = 1;
+    require(!rollover_config::matchesSnapshot(baseline, rollSnapshot));
+
+    // Side LED writes must be limited to exactly the 3 observed config fields.
+    rollSnapshot.profile = 0;
+    auto sideAfter = baseline;
+    const auto chosen = side_led::kModes[7]; // {4,0,1}, special third byte
+    std::copy(chosen.begin(), chosen.end(), sideAfter.begin() + side_led::kOffset);
+    require(rollover_config::onlySideLedChanged(baseline, sideAfter, chosen));
+    require(!rollover_config::onlySideLedChanged(baseline, sideAfter, side_led::kModes[0]));
+    sideAfter[0x16] = 1;
+    require(!rollover_config::onlySideLedChanged(baseline, sideAfter, chosen));
+    sideAfter = baseline;
+    sideAfter[0x1B] = 5;
+    rollSnapshot.sideLedBytes = side_led::kModes[3];
+    rollSnapshot.sideLedMode = 3;
+    require(rollover_config::matchesSnapshot(sideAfter, rollSnapshot) == false);
+    sideAfter[0x1C] = 0;
+    require(rollover_config::matchesSnapshot(sideAfter, rollSnapshot));
+    rollSnapshot.sideLedBytes = side_led::kModes[0];
+    rollSnapshot.sideLedMode = 0;
+
     // Persistent write framing: seven acknowledged chunks per 378-byte bank.
     std::array<unsigned char, 56> bankPayload{};
     bankPayload[0] = 0x12;
     bankPayload[55] = 0x9A;
     auto bankWrite = ev2::makeCustomColorsWriteRequest(3, 56, bankPayload.data(), 56);
     require(bankWrite[0] == 4 && bankWrite[3] == 0x0B && bankWrite[4] == 56 &&
-            bankWrite[5] == 0x38 && bankWrite[6] == 0x06 &&
+            bankWrite[5] == 0xA6 && bankWrite[6] == 0x04 &&
             bankWrite[8] == 0x12 && bankWrite[63] == 0x9A &&
-            bankWrite[1] == 0x2D && bankWrite[2] == 0x01);
+            bankWrite[1] == 0x99 && bankWrite[2] == 0x01);
     require(ev2::parseConfigureReply(bankWrite, bankWrite.data(), bankWrite.size(), error));
     const auto selectBank = ev2::makeCustomBankSelectRequest(2, 9);
     require(selectBank[3] == 6 && selectBank[4] == 1 &&

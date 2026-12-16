@@ -86,6 +86,9 @@ void MainWindow::updateBankControls()
             brightnessInput_->value() != loadedSnapshot_.brightness);
     }
     updateEffectControls();
+    updateRolloverControls();
+    updatePollingControls();
+    updateSideLedControls();
 }
 
 void MainWindow::selectEditorBank(int bank)
@@ -312,7 +315,12 @@ void MainWindow::applyBrightness()
                              QString::fromStdString(result.message));
         return;
     }
-    loadedSnapshot_.brightness = target;
+    // Preserve an independently edited brightness on the Effects tab.
+    if (effectBrightnessInput_->value() == loadedSnapshot_.brightness) {
+        const QSignalBlocker blocker(effectBrightnessInput_);
+        effectBrightnessInput_->setValue(target);
+    }
+    loadedSnapshot_.setVerifiedBrightness(static_cast<std::uint8_t>(target));
     brightness_->setText(QString::number(target));
     brightnessActionStatus_->setText(QStringLiteral(
         "Jas nastaven na %1 a potvrzen následným čtením.").arg(target));
