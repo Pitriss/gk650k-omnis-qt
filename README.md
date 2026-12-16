@@ -148,3 +148,24 @@ Možnost obnovy se týká **jen vybraných RGB bank** po bezpečném porovnání
 (dry-run); profily a klávesová přiřazení se nikdy nezapisují.
 Podrobnosti, předimportní zálohy a omezení jsou v `docs/GUI.md`.
 Nástroje jsou součástí Qt resource, za běhu vyžadují `bash` a `python3`.
+
+## Volitelný stereo VU metr
+
+[vu-poc/](vu-poc/README.md) obsahuje samostatný program `gk650k-vu-poc`.
+Výchozí sestavení jej vynechává. S volbou `BUILD_VU_POC=ON` je potřeba navíc
+překladač C11 a `libpulse-dev`. Pro automatické přepínání při přehrávání
+používá VU metr `mpris-ctl`, `xset` a GNU `timeout`.
+
+```sh
+cmake -S . -B .tmp/build-vu -G Ninja -DBUILD_VU_POC=ON
+cmake --build .tmp/build-vu
+ctest --test-dir .tmp/build-vu --output-on-failure
+./.tmp/build-vu/vu-poc/gk650k-vu-poc --help
+```
+
+Při instalaci tohoto sestavení se přidá i VU metr. Spouští se samostatně.
+Před úpravou klávesnice v editoru nebo pomocí `gk650k-omnis-dim` VU metr ukonči.
+
+Druhý řádek s pravidlem v [udev/70-gk650k-omnis.rules](udev/70-gk650k-omnis.rules)
+povoluje přístup k rozhraní Consumer Control pro nativní opravu fantomových
+stisků ve VU metru. Pro samotný editor a nástroj dim stačí řádek s `hidraw*`.

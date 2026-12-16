@@ -1,1 +1,5 @@
+# GK650K vendor RGB access.
 KERNEL=="hidraw*", ATTRS{idVendor}=="3299", ATTRS{idProduct}=="4ea2", TAG+="uaccess"
+# Access to the verified Consumer Control event node, not ordinary typing or mouse input.
+# Native C++ EVIOCSKEYCODE_V2 correction; no PROGRAM, RUN, hwdb or helper.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{modalias}=="input:b0003v3299p4EA2e0111-e0,1,2,3,4,14,k*", TAG+="uaccess"

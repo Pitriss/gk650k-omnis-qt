@@ -3,3 +3,5 @@ build/
 CMakeFiles/
 CMakeCache.txt
 compile_commands.json
+gk650k-vu-poc-daemon.log
+vu-stats.log

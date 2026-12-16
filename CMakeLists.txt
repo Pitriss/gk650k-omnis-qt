@@ -87,3 +87,8 @@ endif()
 
 install(TARGETS gk650k-omnis-qt gk650k-omnis-dim RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/gk650k-omnis-qt.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
+option(BUILD_VU_POC "Build the experimental GK650K stereo VU meter" OFF)
+if(BUILD_VU_POC)
+    add_subdirectory(vu-poc)
+endif()
